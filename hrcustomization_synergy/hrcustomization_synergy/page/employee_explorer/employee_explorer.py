@@ -34,8 +34,6 @@ def get_organization_chart(company=None):
     _check_access()
 
     filters = {"status": "Active"}
-    if company:
-        filters["company"] = company
 
     employees = frappe.get_all(
         "Employee",
@@ -51,6 +49,27 @@ def get_organization_chart(company=None):
 
     if not employees:
         return {"roots": [], "total": 0}
+
+    # Multi Company is an Employee child table, so filter and labels must use
+    # its Company links instead of Employee.company.
+    multi_company_rows = frappe.get_all(
+        "Multi Company",
+        filters={"parent": ["in", [e.name for e in employees]], "parenttype": "Employee", "parentfield": "custom_multi_company"},
+        fields=["parent", "company"],
+        order_by="idx asc",
+        limit_page_length=0,
+    )
+    companies_by_employee = {}
+    matching_employees = set()
+    for row in multi_company_rows:
+        companies_by_employee.setdefault(row.parent, []).append(row.company)
+        if company and row.company == company:
+            matching_employees.add(row.parent)
+
+    if company:
+        employees = [e for e in employees if e.name in matching_employees]
+        if not employees:
+            return {"roots": [], "total": 0}
 
     emp_map = {e.name: e for e in employees}   # ✅ _dict attribute access
 
@@ -80,7 +99,7 @@ def get_organization_chart(company=None):
             "designation":     emp.designation,
             "department":      emp.department,
             "image":           emp.image,
-            "company":         emp.company,
+            "company":         ", ".join(companies_by_employee.get(emp.name, [])),
             "children":        [],
         }
         for child_name in children_map.get(emp_name, []):
@@ -660,7 +679,15 @@ def get_employees(search=None, department=None, status=None,
 def get_employee_filter_options():
     _check_access()
 
-    companies = frappe.db.sql("SELECT DISTINCT company AS value FROM `tabEmployee` WHERE IFNULL(company,'')!='' ORDER BY company", as_dict=True)
+    companies = frappe.db.sql("""
+        SELECT DISTINCT mc.company AS value
+        FROM `tabMulti Company` mc
+        INNER JOIN `tabEmployee` e ON e.name = mc.parent
+        WHERE mc.parenttype = 'Employee'
+          AND mc.parentfield = 'custom_multi_company'
+          AND IFNULL(mc.company, '') != ''
+        ORDER BY mc.company
+    """, as_dict=True)
     statuses  = frappe.db.sql("SELECT DISTINCT status  AS value FROM `tabEmployee` WHERE IFNULL(status,'')!=''  ORDER BY status",  as_dict=True)
     etypes    = frappe.db.sql("SELECT DISTINCT employment_type AS value FROM `tabEmployee` WHERE IFNULL(employment_type,'')!='' ORDER BY employment_type", as_dict=True)
     depts     = frappe.db.sql("SELECT DISTINCT department AS value FROM `tabEmployee` WHERE IFNULL(department,'')!='' ORDER BY department", as_dict=True)

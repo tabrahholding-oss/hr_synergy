@@ -54,6 +54,7 @@ class EmployeeExplorer {
 
 		// Org chart state
 		this._oc_zoom = 1;
+		this._oc_company = "";
 
 		this.inject_css();
 		this.build_shell();
@@ -272,6 +273,15 @@ class EmployeeExplorer {
 }
 .oc-actions button.oc-primary:hover{background:#7c1031}
 .oc-actions button.hide{display:none}
+
+.oc-company-select{
+  width:160px;min-width:160px;padding:7px 30px 7px 12px;
+  border:1px solid rgba(173,214,200,0.30);border-radius:6px;
+  background:#07364d;color:#add6c8;font-size:12px;font-weight:600;
+  outline:none;cursor:pointer;
+}
+.oc-company-select:focus{border-color:#add6c8;background:#0a4059}
+.oc-company-select option{background:#002741;color:#add6c8}
 
 .oc-filter-wrap{position:relative;flex:0 0 auto}
 .oc-filter{
@@ -493,6 +503,7 @@ class EmployeeExplorer {
 		}).then((r) => {
 			if (!r.message) return;
 			const o = r.message;
+			this.company_options = (o.companies || []).map(value => ({ value, label: value }));
 
 			const fill = (sel, items, defLabel) => {
 				const $s = this.$wrap.find(sel);
@@ -1140,7 +1151,7 @@ class EmployeeExplorer {
 		this.$body.html(`<div class="ee-loading">Loading organisation chart…</div>`);
 
 		this._call("get_organization_chart", {
-			company: null,
+			company: this._oc_company || null,
 		}).then((d) => {
 			if (!d) return;
 			this.org_data = d;
@@ -1150,17 +1161,6 @@ class EmployeeExplorer {
 
 	render_organization_chart() {
 		const d = this.org_data || { roots: [], total: 0 };
-
-		if (!d.roots || !d.roots.length) {
-			this.$body.html(`
-                <div class="oc-wrap">
-                    <div class="oc-empty">
-                        <i class="fa fa-sitemap" style="font-size:44px;opacity:.6"></i>
-                        <div style="margin-top:14px">No reporting hierarchy found. Please set "Reports To" on employees.</div>
-                    </div>
-                </div>`);
-			return;
-		}
 
 		this._oc_zoom = 1;
 
@@ -1174,6 +1174,11 @@ class EmployeeExplorer {
                             <i class="fa fa-undo"></i> Show All Roots
                         </button>
                     </div>
+
+                    <select class="oc-company-select" id="oc-company-filter" aria-label="Filter by company">
+                        <option value="">All Companies</option>
+                        ${(this.company_options || []).map(c => `<option value="${frappe.utils.escape_html(c.value)}" ${this._oc_company === c.value ? "selected" : ""}>${frappe.utils.escape_html(c.label)}</option>`).join("")}
+                    </select>
 
                     <div class="oc-filter-wrap">
                         <input type="text" class="oc-filter" id="oc-filter"
@@ -1191,8 +1196,16 @@ class EmployeeExplorer {
                 <div class="oc-tree" id="oc-tree">
                     <div class="oc-tree-inner" id="oc-tree-inner"></div>
                 </div>
+                ${!d.roots || !d.roots.length ? `<div class="oc-empty"><i class="fa fa-sitemap" style="font-size:44px;opacity:.6"></i><div style="margin-top:14px">No employees found for this company, or no reporting hierarchy is set.</div></div>` : ""}
             </div>
         `);
+
+		this.$body.find("#oc-company-filter").on("change", (e) => {
+			this._oc_company = $(e.currentTarget).val() || "";
+			this.load_organization_chart();
+		});
+
+		if (!d.roots || !d.roots.length) return;
 
 		const $inner = this.$body.find("#oc-tree-inner");
 		const innerEl = $inner[0];

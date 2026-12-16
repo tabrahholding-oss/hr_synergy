@@ -176,7 +176,8 @@ fixtures = [
                 "Leave Encashment-custom_is_employee_going_on_vacation",
                 "Leave Encashment-custom_employee_leaving_company",
                 "Leave Encashment-custom_employee_relieving_date",
-                "Salary Structure-custom_leave_salary_formula"
+                "Salary Structure-custom_leave_salary_formula",
+                "Employee-custom_multi_company",
                 
             ]]
         ]
