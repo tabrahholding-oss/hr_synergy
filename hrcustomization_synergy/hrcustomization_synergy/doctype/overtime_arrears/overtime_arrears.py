@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import flt
 from frappe.model.document import Document
 
 class OvertimeArrears(Document):
@@ -8,14 +9,39 @@ class OvertimeArrears(Document):
             frappe.throw("No overtime records found.")
 
         employee_ot_map = {}
+        employee_salaries = {}
 
-        # Group OT by employee
+        # Recalculate each row on the server so submitted arrears always use
+        # the same salary base and overtime multipliers as the form.
         for row in self.overtime_records:
-            if not row.employee or not row.total_ot_salary:
+            if not row.employee:
+                continue
+
+            if row.employee not in employee_salaries:
+                assignments = frappe.get_all(
+                    "Salary Structure Assignment",
+                    filters={"employee": row.employee, "docstatus": 1},
+                    fields=["custom_total_salary"],
+                    order_by="from_date desc",
+                    limit=1,
+                )
+                employee_salaries[row.employee] = (
+                    flt(assignments[0].custom_total_salary) if assignments else 0
+                )
+
+            hourly_salary = employee_salaries[row.employee] / 30 / 8
+            row.total_ot_salary = flt(
+                hourly_salary * 1.25 * flt(row.normal_ot_hours)
+                + hourly_salary * 1.5 * flt(row.holiday_ot_hours)
+                + hourly_salary * 2 * flt(row.special_ot_hours),
+                2,
+            )
+
+            if not row.total_ot_salary:
                 continue
 
             current_total = employee_ot_map.get(row.employee) or 0
-            employee_ot_map[row.employee] = current_total + float(row.total_ot_salary)
+            employee_ot_map[row.employee] = current_total + row.total_ot_salary
 
         # Create Additional Salary per employee
         for employee, total_amount in employee_ot_map.items():

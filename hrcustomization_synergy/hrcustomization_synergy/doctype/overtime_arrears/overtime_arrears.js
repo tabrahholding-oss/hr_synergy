@@ -150,9 +150,9 @@ function add_overtime_row(frm, row, employeeSalaries) {
 }
 
 function calculate_ot_salary(hourlySalary, row) {
-    return hourlySalary * (row.custom_normal_ot || 0) +
-           hourlySalary * (row.custom_holiday_ot || 0) +
-           hourlySalary * (row.custom_special_ot || 0);
+    return hourlySalary * 1.25 * (row.custom_normal_ot || 0) +
+           hourlySalary * 1.5 * (row.custom_holiday_ot || 0) +
+           hourlySalary * 2 * (row.custom_special_ot || 0);
 }
 
 function show_no_overtime_message(msg) {
