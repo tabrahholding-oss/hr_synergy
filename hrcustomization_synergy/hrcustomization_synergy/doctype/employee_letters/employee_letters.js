@@ -38,6 +38,9 @@ const BANK_FORMAT_MAP = {
     "CBQ": "Salary Certificate CBQ",
     "CBQ Card": "Salary Certificate CBQ Card",
     "Qatar National Bank (QNB)": "Salary Certificate QNB",
+	"Doha Bank NH":"Doha Bank NH",
+	"Doha Bank RM":"Doha Bank RM",
+	"Al Ahli bank":"Al Ahli bank"
 };
 
 function get_print_format(frm) {
